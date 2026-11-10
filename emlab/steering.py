@@ -11,6 +11,8 @@ import numpy as np
 
 from . import constants as C
 from .geometry import TipMagnet, Catheter
+from .magnetostatics import loop_segments
+from scipy.optimize import brentq
 
 
 def moment_vector(magnet: TipMagnet = None, direction=(0.0, 0.0, 1.0)):
@@ -26,10 +28,12 @@ def moment_vector(magnet: TipMagnet = None, direction=(0.0, 0.0, 1.0)):
 
     magnet.moment_magnitude already does M*V for you — see emlab/geometry.py.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 2: moment_vector")
+    if magnet == None:
+            magnet = TipMagnet()
+
+    d = np.asarray(direction, dtype=float)
+    d = d/np.linalg.norm(d)
+    return magnet.moment_magnitude*d
 
 
 def equivalent_loop(magnet: TipMagnet = None, tilt=0.0, n_seg=180):
@@ -58,10 +62,16 @@ def equivalent_loop(magnet: TipMagnet = None, tilt=0.0, n_seg=180):
 
     CHECK  current * pi * magnet.radius**2 must equal magnet.moment_magnitude.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 2: equivalent_loop")
+    current = magnet.magnetisation * magnet.length
+    mid, vec = loop_segments(magnet.radius, 0.0, n_seg)
+    c, s = np.cos(tilt), np.sin(tilt)
+    rot = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    mid_rotated = mid @ rot.T
+    vec_rotated = vec @ rot.T
+    return mid_rotated, vec_rotated, current
+
+
+
 
 
 def force_on_loop(seg_mid, seg_vec, current, b_field):
@@ -83,11 +93,11 @@ def force_on_loop(seg_mid, seg_vec, current, b_field):
     Eq. (5.11), and the test insists on it.  If you get something like 1e-3 N,
     your loop is not closing: check loop_segments.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 2: force_on_loop")
-
+    if callable(b_field):
+        B = b_field(seg_mid)
+    else:
+        B = np.broadcast_to(np.asarray(b_field, dtype=float), seg_mid.shape)
+    return current * np.sum(np.cross(seg_vec, B), axis=0)
 
 def torque_on_loop(seg_mid, seg_vec, current, b_field, origin=(0.0, 0.0, 0.0)):
     """JOB  add up the turning moment of those same per-piece forces about a point.
@@ -101,10 +111,9 @@ def torque_on_loop(seg_mid, seg_vec, current, b_field, origin=(0.0, 0.0, 0.0)):
 
     Note the order inside each cross product.  r x dF, not dF x r.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 2: torque_on_loop")
+    dF = current * np.cross(seg_vec, b_field)
+    r = seg_mid - np.asarray(origin, dtype=float)
+    return np.sum(np.cross(r, dF), axis=0)
 
 
 def equilibrium_tilt(commanded, b_magnitude, catheter: Catheter = None):
@@ -133,15 +142,15 @@ def equilibrium_tilt(commanded, b_magnitude, catheter: Catheter = None):
 
     CHECK  at 79.6 mT a 60 degree command should reach about 30 degrees.
     """
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 2: equilibrium_tilt")
+    m = catheter.magnet.moment_magnitude ; k = catheter.shaft_stiffness
+    def residual(theta):
+        return k*theta - m*b_magnitude*np.sin(commanded - theta)
+    if commanded <= 0: return 0.0
+    return float(brentq(residual, 0.0, commanded, xtol=1e-12))
+
+
 
 
 def angle_error(commanded, b_magnitude, catheter: Catheter = None):
     """commanded - achieved, radians.  One line, using equilibrium_tilt."""
-    # >>>>>>>>>>>>>>>>>>>>  WRITE YOUR CODE HERE  <<<<<<<<<<<<<<<<<<<<
-    # Delete the one line below, then type the body in its place,
-    # indented exactly this far.  Follow the RECIPE above.  End with  return
-    raise NotImplementedError("Milestone 2: angle_error")
+    return commanded - equilibrium_tilt(commanded, b_magnitude, catheter)
