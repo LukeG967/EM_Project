@@ -54,7 +54,7 @@ def current_density(coil: CoilPair = None):
     One line.  Compare the answer with 4 A/mm^2, about what a winding can take
     with forced cooling.
     """
-    return coil.ampere_turns/(coil.radius*coil.radius*np.pi)
+    return coil.current/coil.wire_area
 
 
 def force_between_coils(coil: CoilPair = None, n_seg=720):
@@ -90,8 +90,7 @@ def force_per_length_parallel_wires(current_1, current_2, separation):
     CHECK  1 A in each wire 1 m apart gives 2e-7 N/m — the definition the
     ampere carried until 2019.
     """
-    mu = 4 * np.pi * 10**-7
-    return (mu*current_1*current_2)/(2*np.pi*separation)
+    return (C.MU0*current_1*current_2)/(2*np.pi*separation)
 
 
 def convective_area(coil: CoilPair = None):
@@ -102,7 +101,7 @@ def convective_area(coil: CoilPair = None):
     2 pi a times the bundle perimeter 4 * side.  Two lines.
     """
     side = np.sqrt(coil.turns * coil.wire_area)
-    return side * 2 * np.pi * 4
+    return 2*np.pi*coil.radius*4*side
     
 
 
@@ -114,4 +113,4 @@ def temperature_rise(coil: CoilPair = None, h=C.H_FREE_CONVECTION):
     the mechanical designer this coil cannot run uncooled.  Report the caveats
     with it.
     """
-    return coil_dissipation(coil)/(h * coil.wire_area)
+    return coil_dissipation(coil)/(h*convective_area(coil))

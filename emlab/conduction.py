@@ -102,7 +102,7 @@ def conductivity_map(grid, settings: AblationSettings = None):
     the condition is grid["Z"] < 0.0.
     [MATLAB] np.where is the vectorised ternary, like (cond).*a + (~cond).*b
     """
-    np.where(grid["Z"] < 0.0, AblationSettings.sigma_myocardium, AblationSettings.sigma_blood)
+    return np.where(grid["Z"] < 0.0, settings.sigma_myocardium, settings.sigma_blood)
 
 
 def electrode_mask(grid, settings: AblationSettings = None):
@@ -117,8 +117,8 @@ def electrode_mask(grid, settings: AblationSettings = None):
     is the biggest error in the whole milestone.  The refinement study measures
     it: the error falls only in proportion to the cell size, not its square.
     """
-    d = np.hypot(grid["R"], grid["Z"]) - AblationSettings.electrode_centre_z
-    return d <= AblationSettings.electrode_radius
+    d = np.hypot(grid["R"], grid["Z"]) - settings.electrode_centre_z
+    return d <= settings.electrode_radius
     
 
 
@@ -127,7 +127,7 @@ def far_boundary_mask(grid, settings: AblationSettings = None):
 
     One line: np.hypot(grid["R"], grid["Z"]) >= settings.domain_radius
     """
-    np.hypot(grid["R"], grid["Z"]) >= AblationSettings.domain_radius
+    return np.hypot(grid["R"], grid["Z"]) >= settings.domain_radius
 
 
 def harmonic_mean(sigma_a, sigma_b):
@@ -184,8 +184,8 @@ def solve_potential(grid, sigma, settings: AblationSettings = None):
         5. g_r, g_z = face_conductances(sigma, grid)
         6. return assemble_and_solve(grid, g_r, g_z, fixed, fixed_values)
     """
-    elec = electrode_mask(grid, AblationSettings)
-    far = far_boundary_mask(grid, AblationSettings)
+    elec = electrode_mask(grid, settings)
+    far = far_boundary_mask(grid, settings)
     fixed = elec | far
     fixed_values = np.where(elec, settings.voltage, 0.0)
     g_r, g_z = face_conductances(sigma, grid)
@@ -243,7 +243,7 @@ def total_power(v, sigma, grid, region=None):
     table) is given, sum only those cells:  np.sum(p[region] * vol[region]).
     """
     if region != None:
-        return np.sum(power_density(v, sigma, grid)[region] + grid["volume"][region])
+        return np.sum(power_density(v, sigma, grid) * grid[region])
     return np.sum(power_density(v, sigma, grid) * grid["volume"])
 
 
@@ -258,7 +258,6 @@ def electrode_current(v, sigma, grid, settings: AblationSettings = None):
     """
     if (v != 0):
         return total_power(v, sigma, grid, settings)/v
-    return 0
 
 
 def impedance(v, sigma, grid, settings: AblationSettings = None):
@@ -273,7 +272,7 @@ def power_fraction_myocardium(v, sigma, grid):
     RECIPE  power_density, then sum over cells with grid["Z"] < 0 and divide by
     the sum over all cells.
     """
-    return np.sum(power_density(v,sigma, grid), where=grid["Z"]<0)/np.sum(pow(v, sigma, grid))
+    return np.sum(power_density(v,sigma, grid), where=grid["Z"]<0)/np.sum(power_density(v, sigma, grid))
 
 
 def lesion_volume(v, sigma, grid, settings: AblationSettings = None):
@@ -309,8 +308,8 @@ def analytic_resistance(settings: AblationSettings = None, straddling=True):
     4 pi with a single sigma.  Three lines.
     """
     if (straddling == False):
-        return ((1/a)-(1/impedance(AblationSettings.sigma_blood))/(4*np.pi*AblationSettings.sigma_blood)
-    return ((1/a)-(1/rout))/(2*np.pi*(AblationSettings.sigma_myocardium + AblationSettings.sigma_blood))
+        return ((1/(4*np.pi*settings.depth))-(1/impedance(settings.voltage, settings.sigma_blood, settings))/(4*np.pi*settings.sigma_blood))
+    return ((1/(4*np.pi*settings.depth))-(1/impedance(settings.voltage, settings.sigma_blood, settings)))/(2*np.pi*(settings.sigma_myocardium + settings.sigma_blood))
 
 
 def solve(settings: AblationSettings = None):
@@ -323,7 +322,7 @@ def solve(settings: AblationSettings = None):
     using the functions above.  About 8 lines, no new physics.
     """
     grid = build_grid(settings)
-    sigma = harmonic_mean(AblationSettings.sigma_blood, AblationSettings.sigma_myocardium)
+    sigma = harmonic_mean(settings.sigma_blood, settings.sigma_myocardium)
     v = solve_potential(sigma, grid, settings)
     solved_impedance = impedance(v, sigma, grid, settings)
     current = electrode_current(v, sigma, grid, settings)
