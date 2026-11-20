@@ -117,7 +117,7 @@ def electrode_mask(grid, settings: AblationSettings = None):
     is the biggest error in the whole milestone.  The refinement study measures
     it: the error falls only in proportion to the cell size, not its square.
     """
-    d = np.hypot(grid["R"], grid["Z"]) - settings.electrode_centre_z
+    d = np.hypot(grid["R"], grid["Z"] - settings.electrode_centre_z)
     return d <= settings.electrode_radius
     
 
@@ -243,7 +243,7 @@ def total_power(v, sigma, grid, region=None):
     table) is given, sum only those cells:  np.sum(p[region] * vol[region]).
     """
     if region != None:
-        return np.sum(power_density(v, sigma, grid) * grid[region])
+        return np.sum(power_density(v, sigma, grid)[region] * grid["volume"][region])
     return np.sum(power_density(v, sigma, grid) * grid["volume"])
 
 
@@ -257,13 +257,13 @@ def electrode_current(v, sigma, grid, settings: AblationSettings = None):
     Two lines, guarding against V0 = 0.
     """
     if (v != 0):
-        return total_power(v, sigma, grid, settings)/v
+        return total_power(v, sigma, grid, settings)/C.ABLATION_VOLTAGE
 
 
 def impedance(v, sigma, grid, settings: AblationSettings = None):
     """Z = V0 / I, ohms.  One line.  This is the number electrophysiologists
     watch on the generator display."""
-    return v / electrode_current(v, sigma, grid, settings)
+    return C.ABLATION_VOLTAGE / electrode_current(v, sigma, grid, settings)
 
 
 def power_fraction_myocardium(v, sigma, grid):
@@ -308,8 +308,8 @@ def analytic_resistance(settings: AblationSettings = None, straddling=True):
     4 pi with a single sigma.  Three lines.
     """
     if (straddling == False):
-        return ((1/(4*np.pi*settings.depth))-(1/impedance(settings.voltage, settings.sigma_blood, settings))/(4*np.pi*settings.sigma_blood))
-    return ((1/(4*np.pi*settings.depth))-(1/impedance(settings.voltage, settings.sigma_blood, settings)))/(2*np.pi*(settings.sigma_myocardium + settings.sigma_blood))
+        return ((1/(settings.electrode_radius))-(1/settings.domain_radius)/(4*np.pi*settings.sigma_blood))
+    return ((1/(settings.electrode_radius))-(1/settings.domain_radius))/(2*np.pi*(settings.sigma_myocardium + settings.sigma_blood))
 
 
 def solve(settings: AblationSettings = None):
@@ -323,13 +323,13 @@ def solve(settings: AblationSettings = None):
     """
     grid = build_grid(settings)
     sigma = harmonic_mean(settings.sigma_blood, settings.sigma_myocardium)
-    v = solve_potential(sigma, grid, settings)
+    v = solve_potential(grid, sigma, settings)
     solved_impedance = impedance(v, sigma, grid, settings)
     current = electrode_current(v, sigma, grid, settings)
     power = total_power(v, sigma, grid, settings)
     fraction = power_fraction_myocardium(v, sigma, grid)
     lesionV = lesion_volume(v, sigma, grid, settings)
     return {"grid": grid, "sigma": sigma, "v": v, "impedance": solved_impedance, 
-            "curremt": current, "power": power, "fraction_myocardium": fraction,
-            "lesion volume": lesionV}
+            "current": current, "power": power, "fraction_myocardium": fraction,
+            "lesion_volume": lesionV}
     
