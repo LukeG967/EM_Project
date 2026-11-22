@@ -236,15 +236,15 @@ def power_density(v, sigma, grid, settings: AblationSettings = None):
     return out
 
 
-def total_power(v, sigma, grid, region=None):
+def total_power(v, sigma, grid, settings, region=None,):
     """Total dissipated power, W.
 
     Multiply power_density by grid["volume"] and sum.  If region (a boolean
     table) is given, sum only those cells:  np.sum(p[region] * vol[region]).
     """
-    if region != None:
-        return np.sum(power_density(v, sigma, grid)[region] * grid["volume"][region])
-    return np.sum(power_density(v, sigma, grid) * grid["volume"])
+    if region is not None:
+        return np.sum(power_density(v, sigma, grid, settings)[region] * grid["volume"][region])
+    return np.sum(power_density(v, sigma, grid, settings) * grid["volume"])
 
 
 def electrode_current(v, sigma, grid, settings: AblationSettings = None):
@@ -256,23 +256,23 @@ def electrode_current(v, sigma, grid, settings: AblationSettings = None):
 
     Two lines, guarding against V0 = 0.
     """
-    if (v != 0):
-        return total_power(v, sigma, grid, settings)/C.ABLATION_VOLTAGE
+    if (settings.voltage != 0):
+        return total_power(v, sigma, grid, settings)/settings.voltage
 
 
 def impedance(v, sigma, grid, settings: AblationSettings = None):
     """Z = V0 / I, ohms.  One line.  This is the number electrophysiologists
     watch on the generator display."""
-    return C.ABLATION_VOLTAGE / electrode_current(v, sigma, grid, settings)
+    return settings.voltage / electrode_current(v, sigma, grid, settings)
 
 
-def power_fraction_myocardium(v, sigma, grid):
+def power_fraction_myocardium(v, sigma, grid, settings: AblationSettings = None):
     """Share of the delivered power landing in tissue, between 0 and 1.
 
     RECIPE  power_density, then sum over cells with grid["Z"] < 0 and divide by
     the sum over all cells.
     """
-    return np.sum(power_density(v,sigma, grid), where=grid["Z"]<0)/np.sum(power_density(v, sigma, grid))
+    return np.sum(power_density(v,sigma, grid, settings), where=grid["Z"]<0)/np.sum(power_density(v, sigma, grid, settings))
 
 
 def lesion_volume(v, sigma, grid, settings: AblationSettings = None):
@@ -308,7 +308,7 @@ def analytic_resistance(settings: AblationSettings = None, straddling=True):
     4 pi with a single sigma.  Three lines.
     """
     if (straddling == False):
-        return ((1/(settings.electrode_radius))-(1/settings.domain_radius)/(4*np.pi*settings.sigma_blood))
+        return (((1/(settings.electrode_radius))-(1/settings.domain_radius))/(4*np.pi*settings.sigma_blood))
     return ((1/(settings.electrode_radius))-(1/settings.domain_radius))/(2*np.pi*(settings.sigma_myocardium + settings.sigma_blood))
 
 
@@ -322,12 +322,12 @@ def solve(settings: AblationSettings = None):
     using the functions above.  About 8 lines, no new physics.
     """
     grid = build_grid(settings)
-    sigma = harmonic_mean(settings.sigma_blood, settings.sigma_myocardium)
+    sigma = conductivity_map(grid, settings)
     v = solve_potential(grid, sigma, settings)
     solved_impedance = impedance(v, sigma, grid, settings)
     current = electrode_current(v, sigma, grid, settings)
     power = total_power(v, sigma, grid, settings)
-    fraction = power_fraction_myocardium(v, sigma, grid)
+    fraction = power_fraction_myocardium(v, sigma, grid, settings)
     lesionV = lesion_volume(v, sigma, grid, settings)
     return {"grid": grid, "sigma": sigma, "v": v, "impedance": solved_impedance, 
             "current": current, "power": power, "fraction_myocardium": fraction,
