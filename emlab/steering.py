@@ -1,3 +1,4 @@
+"""Austin Currie and Luke Gray"""
 """MILESTONE 2 — force and torque on the tip magnet.  YOUR WORK.
 
 The magnet is treated as an equivalent current loop so that force and torque

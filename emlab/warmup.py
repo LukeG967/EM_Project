@@ -1,3 +1,4 @@
+"""Austin Currie and Luke Gray"""
 """MILESTONE 0 — a worked example.  PROVIDED, COMPLETE, AND COMMENTED.
 
 Nothing here is graded.  This file exists so that you can see a finished

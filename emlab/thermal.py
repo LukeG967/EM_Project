@@ -1,3 +1,4 @@
+"""Austin Currie and Luke Gray"""
 """MILESTONE 3 — what the field costs.  YOUR WORK.
 
 Short functions, one trap.  The field is set by the ampere-turns N*I, but each

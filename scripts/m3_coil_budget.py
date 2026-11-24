@@ -1,4 +1,5 @@
 """Milestone 3 — price the field: dissipation, current density, coil force."""
+"""Austin Currie and Luke Gray"""
 
 import _bootstrap  # noqa: F401
 from _bootstrap import FIGDIR

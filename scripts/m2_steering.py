@@ -1,4 +1,5 @@
 """Milestone 2 — how far the field can actually bend the tip."""
+"""Austin Currie and Luke Gray"""
 
 import _bootstrap  # noqa: F401
 from _bootstrap import FIGDIR

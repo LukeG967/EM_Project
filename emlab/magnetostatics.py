@@ -1,3 +1,4 @@
+"""Austin Currie and Luke Gray"""
 """MILESTONE 1 — the navigation field.  YOUR WORK.
 
 Work through emlab/warmup.py and scripts/m0_warmup.py before starting here.

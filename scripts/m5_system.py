@@ -1,4 +1,5 @@
 """Milestone 5 — chain the four links and sweep the design."""
+"""Austin Currie and Luke Gray"""
 
 import _bootstrap  # noqa: F401
 from _bootstrap import FIGDIR
